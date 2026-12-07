@@ -42,3 +42,21 @@ After the register table (`host/regs.cho`) replaced the bare numbers in the host
 Order the Pmods (`buy-now.md`), wire the AD1 and one DA3 per `gen/afm_top.cst`, and run the tutorial's Part 5 check (a ramp on the DA3 read back by the AD1) with the host program.
 
 After the PID gains moved to Q16 and the sinusoidal fast axis was added (registers 48 and 49, CTRL bit 6), the bitstream was rebuilt on the Pi (timing met at 65.9 MHz estimated, against 27 MHz) and loaded into the FPGA's SRAM. `host/bringup.cho` was run again: **17 of 17, exit code 0**. The new registers and the sine scan have only been exercised in simulation, not on the board.
+
+## 2026-12-07: the board on a Mac, and the first two analog outputs
+
+The same Tang Nano 20K, now on a Mac (macOS, arm64) instead of the Pi. The bitstream was still built on the Pi (the Mac has Yosys but no nextpnr or gowin_pack) from the SystemVerilog generated on the Mac:
+6,757 of 20,736 LUT4 (32%), 3,698 flip-flops (23%), 63.5 MHz estimated against 27 MHz. It was loaded into SRAM from the Mac with openFPGALoader 1.2.0 (Homebrew), idcode 0x81b as before.
+
+* **The link, nothing wired:** `bench/bringup_serial.py` 19 of 19 and `host/bringup.cho` 17 of 17 on `/dev/cu.usbserial-<serial>1`, with cancho 0.1.1. The port is now an argument (`host/ttyport.cho`);
+  `/dev/ttyUSB1` is still the default. A compiler build of 9 November read a wrong identifier on macOS and the program stopped, writing nothing, as it should; 0.1.1 is right.
+* **`host/bench.cho` on a real board for the first time.** `adc 50` with no AD1 attached read 4095 on both channels with zero spread: the pull-ups on the unwired data pins, not a measurement.
+* **Z DAC:** a Pmod DA3 on pins 29 (~CS), 30 (DIN), 31 (SCLK), ~LDAC low, GND and 3V3. `bench dac z 32768 bare`: the owner's meter (an Aneng AN8008, DC volts, centre pin of the SMA against its shell) read **1.25 V**; the program expects 1250 mV.
+* **X DAC:** a second DA3 on pins 73, 74 and 75. `bench dac x 16384 bare` while Z still held 32768: the meter read **about 0.625 V** on the second module (expected 625 mV), so each module answers to its own channel.
+
+**What this confirms:** header pins 29, 30, 31, 73, 74 and 75 are where `gen/afm_top.cst` says; the generated DA3 master, the refresh block and MANUAL mode drive a real AD5541A; the DA3's range is 0 to 2.5 V at the two codes tried.
+
+**What it does not:** the readings are one meter at two codes, to the digits the owner reported, with no stated accuracy: not a linearity or noise figure. Which wire holds ~LDAC low (pin 86 or a ground pin) was not recorded, so pin 86 is unchecked.
+The AD1, the Y and drive DACs, the motor pins and the parallel ADC pins have not been checked. During the first Z hold the bring-up program was run on the same port by mistake; it passed, and the reading was taken on a later hold.
+
+**Next:** read the AD1 (`bench adc N`) with its input at GND and at 3V3, then join a DA3 output to the AD1's A0 and run the ramp (`bench ramp z 16 bare`), the tutorial's Part 5 check.

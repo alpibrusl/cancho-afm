@@ -1,0 +1,26 @@
+edition 8;
+
+module ttyport;
+
+// `ttyport` -- which serial port the board is on. The programs that talk to the real board (bringup, bench, live_tty, tty_run, serve) open
+// the first command-line argument that begins with "/dev/", wherever it stands among the others, and /dev/ttyUSB1 (the Pi's name for the
+// board's second USB serial port) when there is none. On macOS the port is /dev/cu.usbserial-<serial>1.
+// `cancho run` passes no arguments to the program, so to name a port build the program first (`cancho build ... -o prog`) and run `./prog /dev/...`.
+
+// The index of the first argument that begins with "/dev/", or 0 when there is none.
+pub fn index[&a](args: &a Args) -> [args] int {
+    var i = 1;
+    while i < arg_count(args) {
+        let s = arg(args, i);
+        if len(s) > 5 && int_of(s[0]) == 47 && int_of(s[1]) == 100 && int_of(s[2]) == 101 && int_of(s[3]) == 118 && int_of(s[4]) == 47 { return i; }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Open the port the arguments name, or /dev/ttyUSB1.
+pub fn open[&t, &g](tty: &t Tty("/dev"), args: &g Args) -> [args, tty_open("/dev")] TtyOpened {
+    let i = index(args);
+    if i > 0 { return tty_open(tty, arg(args, i)); }
+    return tty_open(tty, "/dev/ttyUSB1");
+}

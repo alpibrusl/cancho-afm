@@ -3,12 +3,15 @@ edition 8;
 import std.io;
 import std.buffer;
 import proto;
+import ttyport;
 import regs;
 
 // bringup.cho -- the first-contact check of docs/first-hardware.md, in cancho over the board's serial port (the Tty capability; edition 8).
 // It READS the identifier first and stops, writing nothing, if it is not afm_top's. It then writes only harmless registers: SAMPLE_DIV (restored),
 // a signed word in SETPOINT (restored), and the motor-enable bit with MOTOR_MAX = 0, which must refuse the command. Nothing needs to be wired to the board.
-//   cancho run host/bringup.cho host/proto.cho --std            exit code 0 = every check passed
+//   cancho run host/bringup.cho host/proto.cho host/regs.cho host/ttyport.cho --std            exit code 0 = every check passed
+// The port is /dev/ttyUSB1 unless an argument names another (host/ttyport.cho); `cancho run` passes no arguments, so for another port:
+//   cancho build host/bringup.cho host/proto.cho host/regs.cho host/ttyport.cho --std -o build/bringup && build/bringup /dev/cu.usbserial-<serial>1
 
 // One request, one answer: write `n` request bytes, collect `want` answer bytes. Returns how many arrived.
 fn exchange[&q, &p, &a, &b, &c, &d](port: &!q Port, pw: &!p Poller, req: &a [byte], n: int, rsp: &!b [byte], want: int, chunk: &!c [byte], ev: &!d [int]) -> [poll, tty_read, tty_write] int {
@@ -62,7 +65,7 @@ fn check[&h, &r](heap: &!h Heap, o: buffer.Buffer, label: &r [byte], ok: bool) -
 
 fn main(world: World) -> [] int {
     let Split { io, ffi, fs, heap, args, net, clock, signals, exec, tty } = split(world);
-    release(ffi); release(fs); release(args); release(net); release(signals); release(exec); release(clock);
+    release(ffi); release(fs); release(net); release(signals); release(exec); release(clock);
     var status = 3;
     var fails = 0;
     let device = narrow(tty, "/dev");
@@ -72,9 +75,9 @@ fn main(world: World) -> [] int {
             Polling::Failed(e) => { status = 1; }
             Polling::Ok(open) => {
                 var p = open;
-                borrow device as &t in {
-                    match tty_open(t, "/dev/ttyUSB1") {
-                        TtyOpened::Failed(errno) => { status = 4; o = buffer.append(h, o, "cannot open /dev/ttyUSB1\n"); }
+                borrow args as &g in { borrow device as &t in {
+                    match ttyport.open(t, g) {
+                        TtyOpened::Failed(errno) => { status = 4; o = buffer.append(h, o, "cannot open the serial port (/dev/ttyUSB1, or the /dev/... argument)\n"); }
                         TtyOpened::Ok(port) => {
                             borrow mut port as &!q in {
                                 if tty_configure(q, 115200) != 0 { status = 5; }
@@ -157,7 +160,7 @@ fn main(world: World) -> [] int {
                             tty_close(port);
                         }
                     }
-                }
+                } }
                 poller_close(p);
             }
         }
@@ -175,7 +178,7 @@ fn main(world: World) -> [] int {
         }
         buffer.drop(h, o);
     }
-    release(device);
+    release(args); release(device);
     release(io);
     release(heap);
     if status == 0 && fails > 0 { return 1; }

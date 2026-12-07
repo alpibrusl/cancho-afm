@@ -3,7 +3,8 @@
 # word, and the motor enable bit with MOTOR_MAX = 0, which must refuse the command). A throwaway bench tool in Python for the Raspberry Pi
 # (standard library only); superseded by host/bringup.cho (the same checks in cancho), which passed 17 of 17 on the same board.
 import os, termios, time, struct, sys
-fd = os.open("/dev/ttyUSB1", os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+PORT = sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyUSB1"   # on macOS: /dev/cu.usbserial-<serial>1
+fd = os.open(PORT, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
 a = termios.tcgetattr(fd)
 a[0] = 0; a[1] = 0; a[2] = termios.CS8 | termios.CREAD | termios.CLOCAL; a[3] = 0
 a[4] = a[5] = termios.B115200

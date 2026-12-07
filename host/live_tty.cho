@@ -3,13 +3,14 @@ edition 8;
 import std.io;
 import std.buffer;
 import proto;
+import ttyport;
 import regs;
 import live_json;
 
 // live_tty.cho -- a READ-ONLY monitor of the real board for the live console (ui/live.cui). It reads the identifier first and stops, writing nothing, if it is not afm_top's;
 // then, every 250 ms, it READS CTRL, STATUS, AMP, ZOUT, XOUT, YOUT and ADC0 and prints one JSON line (host/live_json.cho, source "board"). It never writes a register, so it can
 // watch a scan another program runs and cannot disturb it. Needs the edition-8 compiler (Tty). Pace and publish with ui/README.md's loop.
-//   cancho run host/live_tty.cho host/live_json.cho host/proto.cho host/regs.cho --std      (prints 8 lines, 2 s, and exits 0: stdout is flushed at exit, so ui/README.md runs it in a loop)
+//   cancho run host/live_tty.cho host/live_json.cho host/proto.cho host/regs.cho host/ttyport.cho --std      (prints 8 lines, 2 s, and exits 0: stdout is flushed at exit, so ui/README.md runs it in a loop)
 
 // One request, one answer: write `n` request bytes, collect `want` answer bytes. Returns how many arrived.
 fn exchange[&q, &p, &a, &b, &c, &d](port: &!q Port, pw: &!p Poller, req: &a [byte], n: int, rsp: &!b [byte], want: int, chunk: &!c [byte], ev: &!d [int]) -> [poll, tty_read, tty_write] int {
@@ -50,7 +51,7 @@ fn read_reg[&q, &p, &a, &b, &c, &d, &e](port: &!q Port, pw: &!p Poller, req: &!a
 
 fn main(world: World) -> [] int {
     let Split { io, ffi, fs, heap, args, net, clock, signals, exec, tty } = split(world);
-    release(ffi); release(fs); release(args); release(net); release(signals); release(exec); release(clock);
+    release(ffi); release(fs); release(net); release(signals); release(exec); release(clock);
     var status = 3;
     let device = narrow(tty, "/dev");
     borrow mut heap as &!h in {
@@ -58,8 +59,8 @@ fn main(world: World) -> [] int {
             Polling::Failed(e) => { status = 1; }
             Polling::Ok(open) => {
                 var p = open;
-                borrow device as &t in {
-                    match tty_open(t, "/dev/ttyUSB1") {
+                borrow args as &g in { borrow device as &t in {
+                    match ttyport.open(t, g) {
                         TtyOpened::Failed(errno) => { status = 4; }
                         TtyOpened::Ok(port) => {
                             borrow mut port as &!q in {
@@ -106,12 +107,12 @@ fn main(world: World) -> [] int {
                             tty_close(port);
                         }
                     }
-                }
+                } }
                 poller_close(p);
             }
         }
     }
-    release(device);
+    release(args); release(device);
     release(heap);
     release(io);
     return status;

@@ -4,6 +4,7 @@ import std.io;
 import std.buffer;
 import std.math;
 import proto;
+import ttyport;
 import regs;
 
 // bench.cho -- the first measuring program for the bench (docs/bench.md): what the DACs put out and what the ADC reads, through the board's serial port.
@@ -11,7 +12,8 @@ import regs;
 //   adc  N                       read ADC0 and ADC1 N times (1 to 5000) and print mean, spread, smallest and largest
 //   dac  CH CODE bare [SECONDS]  hold DAC CH (z, x, y or d) at CODE (0 to 65535) for SECONDS (default 20) so a meter can be read, then put it back
 //   ramp CH STEPS bare           step DAC CH over its range (2 to 256 steps), read ADC0 at each, and fit a line: the loop-back of tutorial Part 5
-//   cancho run host/bench.cho host/proto.cho host/regs.cho --std -- adc 200
+//   cancho build host/bench.cho host/proto.cho host/regs.cho host/ttyport.cho --std -o build/bench && build/bench adc 200
+// The port is /dev/ttyUSB1 unless an argument names another, in any position (host/ttyport.cho): build/bench adc 200 /dev/cu.usbserial-<serial>1
 // MANUAL mode puts the code straight on the DAC and BYPASSES the Z limit (gen/glue.cho: code_z = manual ? man_z : z_out), so `dac` and `ramp` refuse to run
 // unless the word `bare` is given: your promise that nothing but a meter or the ADC input is on the DA3 outputs (no amplifier, no piezo, no motor).
 // Assumed, not checked on a board: the AD1 reads 0 to 3.3 V as a 12-bit straight-binary code (4096 counts), and the DA3 gives 0 to 2.5 V over 65536 codes.
@@ -254,9 +256,8 @@ fn main(world: World) -> [] int {
         }
         if arg_count(g) > 3 && cmd != 97 { n1 = number_of(arg(g, 3)); }
         if arg_count(g) > 4 { bare = is_bare(arg(g, 4)); }
-        if arg_count(g) > 5 && cmd == 100 { secs = number_of(arg(g, 5)); }
+        if arg_count(g) > 5 && cmd == 100 && ttyport.index(g) != 5 { secs = number_of(arg(g, 5)); }
     }
-    release(args);
     var status = 3;
     var fails = 0;
     let device = narrow(tty, "/dev");
@@ -276,9 +277,9 @@ fn main(world: World) -> [] int {
                 Polling::Failed(e) => { status = 1; }
                 Polling::Ok(open) => {
                     var p = open;
-                    borrow device as &t in {
-                        match tty_open(t, "/dev/ttyUSB1") {
-                            TtyOpened::Failed(errno) => { status = 4; o = text(h, o, "cannot open /dev/ttyUSB1\n"); }
+                    borrow args as &g in { borrow device as &t in {
+                        match ttyport.open(t, g) {
+                            TtyOpened::Failed(errno) => { status = 4; o = text(h, o, "cannot open the serial port (/dev/ttyUSB1, or the /dev/... argument)\n"); }
                             TtyOpened::Ok(port) => {
                                 borrow mut port as &!q in {
                                     if tty_configure(q, 115200) != 0 { status = 5; }
@@ -309,7 +310,7 @@ fn main(world: World) -> [] int {
                                 tty_close(port);
                             }
                         }
-                    }
+                    } }
                     poller_close(p);
                 }
             }
@@ -328,7 +329,7 @@ fn main(world: World) -> [] int {
         }
         buffer.drop(h, o);
     }
-    release(device);
+    release(args); release(device);
     release(io);
     release(heap);
     if status == 0 && fails > 0 { return 1; }

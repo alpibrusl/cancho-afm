@@ -29,7 +29,7 @@ cancho run host/live_twin.cho host/live_json.cho host/session.cho host/script.ch
   | while IFS= read -r l; do printf '%s\n' "$l" > ui/live.json.tmp && mv ui/live.json.tmp ui/live.json; sleep 0.25; done
 
 # the real board, on the Pi (edition-8 compiler; the board must run afm_top; this READS only and never writes a register)
-cancho build host/live_tty.cho host/live_json.cho host/proto.cho host/regs.cho --std -o live_tty
+cancho build host/live_tty.cho host/live_json.cho host/proto.cho host/regs.cho host/ttyport.cho --std -o live_tty
 cd ui && while :; do ../live_tty | while IFS= read -r l; do printf '%s\n' "$l" > live.json.tmp && mv live.json.tmp live.json; sleep 0.25; done; done
 ```
 
@@ -48,7 +48,7 @@ Anything else is 404, anything but GET is 405. It uses the `http.server` package
 port so the server's own is not disturbed; it is not cancho-web (which adds routes, schemas and OpenAPI, none of which one JSON document needs).
 
 ```sh
-cancho build host/serve.cho host/live_json.cho host/proto.cho host/regs.cho <cancho>/packages/http-server/server.cho --std -o serve     # on the Pi (edition 8)
+cancho build host/serve.cho host/live_json.cho host/proto.cho host/regs.cho host/ttyport.cho <cancho>/packages/http-server/server.cho --std -o serve     # on the Pi (edition 8)
 ./serve 8765        # then open http://<pi>:8765/ ; there is no authentication: do not expose it beyond a trusted network
 ```
 
