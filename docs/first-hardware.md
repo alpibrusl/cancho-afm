@@ -54,11 +54,13 @@ The same Tang Nano 20K, now on a Mac (macOS, arm64) instead of the Pi. The bitst
 * **Z DAC:** a Pmod DA3 on pins 29 (~CS), 30 (DIN), 31 (SCLK), ~LDAC low, GND and 3V3. `bench dac z 32768 bare`: the owner's meter (an Aneng AN8008, DC volts, centre pin of the SMA against its shell) read **1.25 V**; the program expects 1250 mV.
 * **X DAC:** a second DA3 on pins 73, 74 and 75. `bench dac x 16384 bare` while Z still held 32768: the meter read **about 0.625 V** on the second module (expected 625 mV), so each module answers to its own channel.
 * **Y DAC:** a third DA3 on pins 42 (~CS), 41 (DIN) and 48 (SCLK). `bench dac y 49152 bare` with Z and X still held: the meter read **about 1.875 V** (expected 1875 mV).
+* **Drive DAC, and all four at once:** a fourth DA3 on pins 72 (~CS), 71 (DIN) and 76 (SCLK). With Z, X, Y and D held at 32768, 16384, 49152 and 8192 after a power cycle and a reload, the meter read **1251, 624.9, 1875 and 312.7 mV** (expected 1250, 625, 1875 and 312.5).
+* **The DA3's J3 header is power, not the output:** its two pins read 0 V and 3.3 V. A loop-back from J3 to the AD1's A0 was tried on a wrong guess that J3 carried the output; `bench ramp` read 0 at every step. The output is only on the SMA (J2). The AD1's J2 is labelled A0, GND, A1, GND, GND, VCC on the board, and its VCC pin read 3.3 V.
 * **The AD1, attached but with nothing on its inputs:** `adc 200` read exactly 0 on both channels with zero spread (it read 4095 before the module was attached). The module drives its data lines; that is all this shows.
 
-**What this confirms:** header pins 29, 30, 31, 73, 74, 75, 42, 41 and 48 are where `gen/afm_top.cst` says; the generated DA3 master, the refresh block and MANUAL mode drive a real AD5541A; the DA3's range is 0 to 2.5 V at the three codes tried.
+**What this confirms:** header pins 29, 30, 31, 73, 74, 75, 42, 41, 48, 72, 71 and 76 are where `gen/afm_top.cst` says; the generated DA3 master, the refresh block and MANUAL mode drive a real AD5541A; the DA3's range is 0 to 2.5 V at the four codes tried.
 
-**What it does not:** the readings are one meter at three codes, to the digits the owner reported, with no stated accuracy: not a linearity or noise figure. Which wire holds ~LDAC low (pin 86 or a ground pin) was not recorded, so pin 86 is unchecked.
-The AD1 with a signal on it, the drive DAC, the motor pins and the parallel ADC pins have not been checked. During the first Z hold the bring-up program was run on the same port by mistake; it passed, and the reading was taken on a later hold.
+**What it does not:** the readings are one meter at four codes, to the digits the owner reported, with no stated accuracy: not a linearity or noise figure. Which wire holds ~LDAC low (pin 86 or a ground pin) was not recorded, so pin 86 is unchecked.
+The AD1 with a signal on it, the motor pins and the parallel ADC pins have not been checked. During the first Z hold the bring-up program was run on the same port by mistake; it passed, and the reading was taken on a later hold.
 
-**Next:** read the AD1 (`bench adc N`) with its input at GND and at 3V3, then join a DA3 output to the AD1's A0 and run the ramp (`bench ramp z 16 bare`), the tutorial's Part 5 check.
+**Next:** read the AD1 (`bench adc N`) with its input at GND and at 3V3, then join a DA3's SMA centre pin (not J3) to the AD1's A0 and run the ramp (`bench ramp z 16 bare`), the tutorial's Part 5 check.
