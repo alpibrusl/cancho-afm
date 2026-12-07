@@ -4,6 +4,7 @@ import std.io;
 import std.buffer;
 import std.http;
 import proto;
+import ttyport;
 import regs;
 import live_json;
 import http.server;
@@ -14,8 +15,8 @@ import http.server;
 //   /  /live.html  /live.js   the console (ui/live.html, ui/live.js), read from DIR below at each request
 // The board is read once per loop turn (at most every 250 ms), before the turn's requests are answered, with its own poller so that the HTTP server's poller is not disturbed.
 // DIR is a literal because `narrow` takes one: change it for another checkout. Authority: `cancho authority` lists net_in, conn_*, tty_*, fs_read(DIR), poll, clock, heap.
-//   cancho build host/serve.cho host/live_json.cho host/proto.cho host/regs.cho <cancho>/packages/http-server/server.cho --std -o serve
-//   ./serve 8765
+//   cancho build host/serve.cho host/live_json.cho host/proto.cho host/regs.cho host/ttyport.cho <cancho>/packages/http-server/server.cho --std -o serve
+//   ./serve 8765                 (the board on /dev/ttyUSB1; another port as a second argument: ./serve 8765 /dev/cu.usbserial-<serial>1)
 
 // One request, one answer: write `n` request bytes, collect `want` answer bytes. Returns how many arrived.
 fn exchange[&q, &p, &a, &b, &c, &d](port: &!q Port, pw: &!p Poller, req: &a [byte], n: int, rsp: &!b [byte], want: int, chunk: &!c [byte], ev: &!d [int]) -> [poll, tty_read, tty_write] int {
@@ -145,8 +146,8 @@ fn main(world: World) -> [] int {
             Polling::Failed(e) => { status = 1; }
             Polling::Ok(open) => {
                 var pt = open;
-                borrow device as &t in {
-                    match tty_open(t, "/dev/ttyUSB1") {
+                borrow args as &g in { borrow device as &t in {
+                    match ttyport.open(t, g) {
                         TtyOpened::Failed(errno) => { status = 4; }
                         TtyOpened::Ok(tp) => {
                             borrow mut tp as &!q in {
@@ -229,7 +230,7 @@ fn main(world: World) -> [] int {
                             tty_close(tp);
                         }
                     }
-                }
+                } }
                 poller_close(pt);
             }
         }

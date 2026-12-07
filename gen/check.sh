@@ -77,8 +77,8 @@ grep -q "adc 0 wrong reads, 0 frames without 16 clocks; dac 0 wrong values, 0 ba
 # the board-level glue: the serial bridge alone, then the whole board against models of the chips and a fork
 cd ..
 $CANCHO run gen/main_glue.cho gen/glue.cho --std > build/afm_glue.sv
+$CANCHO run gen/motor_trace.cho sim/motor.cho --std > build/motor_trace.txt
 cd build
-$CANCHO run ../gen/motor_trace.cho ../sim/motor.cho --std > motor_trace.txt
 iverilog -g2012 -s motor_lock_tb -o mo.vvp afm_glue.sv ../gen/motor_tb.v
 vvp mo.vvp | tee mo.log
 grep -q "motor lockstep: 15000 clocks, 0 mismatches" mo.log

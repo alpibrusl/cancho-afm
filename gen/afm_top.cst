@@ -3,6 +3,7 @@
 // The header pins are read from the board's pin-diagram image (tang_nano_20k_pinlabel.png in github.com/sipeed/sipeed_wiki): every pin
 // below is a numbered position on one of the two 2.54 mm headers, all in 3.3 V banks. Pins 25 to 31, 41, 42 and 48 are also LCD
 // connector lines (nothing is plugged in there); 71 to 76 and 86 have no other function. NOT yet checked on the board.
+// Checked on the board, 2026-12-07 (docs/first-hardware.md): 29, 30, 31 (DA3 Z), 73, 74, 75 (DA3 X), 42, 41, 48 (DA3 Y) and 72, 71, 76 (DA3 drive), each by a meter on the DA3 output. 27, 26 (AD1 CS, SCK) by a meter on the AD1's pins and 28, 25 (AD1 data) by their pull-ups reading 4095; no conversion has been read. The rest are still unchecked.
 // Pmod wiring (each Pmod is 6 pins: 1 CS, 2 data, 3 LDAC or data 2, 4 SCK, 5 GND, 6 3V3):
 //   AD1   pin 1 CS -> 27, pin 2 D0 -> 28, pin 3 D1 -> 25, pin 4 SCK -> 26
 //   DA3 Z pin 1 ~CS -> 29, pin 2 DIN -> 30, pin 4 SCLK -> 31

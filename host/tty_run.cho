@@ -3,6 +3,7 @@ edition 8;
 import std.io;
 import std.buffer;
 import proto;
+import ttyport;
 import regs;
 import script;
 import session;
@@ -15,7 +16,7 @@ import session;
 // (0xAF500001), so pointing it at some other design on the same serial port (the robot project's, for one) changes nothing. The first run belongs
 // on the bench with no tip, no scanner and the amplifier unpowered (tutorial Parts 5 and 10), where the DA3 outputs can be read on a meter.
 //
-//   cancho run host/tty_run.cho host/session.cho host/script.cho host/proto.cho tune.cho approach.cho ... --std     (see docs/host.md)
+//   cancho run host/tty_run.cho host/session.cho host/script.cho host/proto.cho host/regs.cho host/ttyport.cho tune.cho approach.cho ... --std     (see docs/host.md)
 
 fn port_path() -> [] int { return 0; }
 
@@ -44,15 +45,15 @@ fn exchange[&q, &p, &a, &b, &c, &d](port: &!q Port, pw: &!p Poller, req: &a [byt
 
 fn main(world: World) -> [] int {
     let Split { io, ffi, fs, heap, args, net, clock, signals, exec, tty } = split(world);
-    release(ffi); release(fs); release(args); release(net); release(signals); release(exec); release(clock);
+    release(ffi); release(fs); release(net); release(signals); release(exec); release(clock);
     var status = 3;
     let device = narrow(tty, "/dev");
     match poller_new() {
-        Polling::Failed(e) => { release(device); release(io); release(heap); return 1; }
+        Polling::Failed(e) => { release(args); release(device); release(io); release(heap); return 1; }
         Polling::Ok(open) => {
             var p = open;
-            borrow device as &t in {
-                match tty_open(t, "/dev/ttyUSB1") {
+            borrow args as &g in { borrow device as &t in {
+                match ttyport.open(t, g) {
                     TtyOpened::Failed(errno) => { status = 4; }
                     TtyOpened::Ok(port) => {
                         borrow mut port as &!q in {
@@ -124,8 +125,8 @@ fn main(world: World) -> [] int {
                         tty_close(port);
                     }
                 }
-            }
-            release(device);
+            } }
+            release(args); release(device);
             poller_close(p);
         }
     }
